@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>POLYTRACK — Prediction Market Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: {
+        fontFamily: { heading: ['Rajdhani','sans-serif'], mono: ['Space Mono','monospace'], body: ['DM Sans','sans-serif'] }
+      }}
+    };
+  </script>
+  <style>
+    :root {
+      --green:  #05e58c; --cyan: #00c4ff; --amber: #ff9500;
+      --red:    #ff3c5a; --bg0: #040810; --bg1: #080d17;
+      --bg2:    #0d1424; --bg3: #131d30; --bg4: #1a2740;
+      --text:   #c8d8f0; --muted: #5a7a9a;
+    }
+    * { box-sizing: border-box; }
+    body { font-family:'DM Sans',sans-serif; background:var(--bg0); color:var(--text); overflow-x:hidden; }
+    body::after { content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+      background-image: linear-gradient(rgba(5,229,140,0.025) 1px,transparent 1px),
+                        linear-gradient(90deg,rgba(5,229,140,0.025) 1px,transparent 1px);
+      background-size:40px 40px; }
+    .z1 { position:relative; z-index:1; }
+    ::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-track { background:var(--bg1); }
+    ::-webkit-scrollbar-thumb { background:#1e3a5a; border-radius:2px; }
+
+    /* ── Grade badges ── */
+    .grade { display:inline-flex; align-items:center; justify-content:center;
+             font-family:'Rajdhani',sans-serif; font-weight:700; font-size:15px;
+             width:36px; height:36px; border-radius:6px; flex-shrink:0; }
+    .grade-Ap { background:rgba(5,229,140,0.18); color:#05e58c; border:1px solid rgba(5,229,140,0.4); }
+    .grade-A  { background:rgba(5,229,140,0.12); color:#05e58c; border:1px solid rgba(5,229,140,0.25); }
+    .grade-Bp { background:rgba(0,196,255,0.15); color:#00c4ff; border:1px solid rgba(0,196,255,0.3); }
+    .grade-B  { background:rgba(0,196,255,0.10); color:#00c4ff; border:1px solid rgba(0,196,255,0.2); }
+    .grade-Cp { background:rgba(200,216,240,0.10); color:#a0b8d0; border:1px solid rgba(200,216,240,0.2); }
+    .grade-C  { background:rgba(200,216,240,0.07); color:#7a9ab8; border:1px solid rgba(200,216,240,0.12); }
+    .grade-D  { background:rgba(255,149,0,0.10); color:#ff9500; border:1px solid rgba(255,149,0,0.25); }
+    .grade-F  { background:rgba(255,60,90,0.12); color:#ff3c5a; border:1px solid rgba(255,60,90,0.3); }
+    .grade-NEW{ background:rgba(90,122,154,0.15); color:#5a7a9a; border:1px solid rgba(90,122,154,0.2); font-size:9px; }
+
+    /* ── Panels ── */
+    .panel { background:var(--bg1); border:1px solid rgba(5,229,140,0.1); border-radius:6px; }
+    .panel-hd { background:var(--bg2); border-bottom:1px solid rgba(5,229,140,0.1);
+                padding:10px 14px; border-radius:6px 6px 0 0; }
+
+    /* ── Tabs ── */
+    .tab { font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px;
+           letter-spacing:.06em; text-transform:uppercase; padding:10px 16px;
+           border-bottom:2px solid transparent; color:var(--muted); cursor:pointer;
+           transition:all .2s; white-space:nowrap; }
+    .tab:hover { color:#8ab0cc; }
+    .tab.active { color:var(--green); border-bottom-color:var(--green); }
+
+    /* ── Table ── */
+    .tbl { width:100%; border-collapse:collapse; }
+    .tbl th { font-family:'Rajdhani',sans-serif; font-weight:700; font-size:11px;
+              letter-spacing:.1em; text-transform:uppercase; color:var(--muted);
+              padding:8px 12px; border-bottom:1px solid rgba(5,229,140,0.08);
+              cursor:pointer; white-space:nowrap; user-select:none; }
+    .tbl th:hover { color:var(--green); }
+    .tbl th.sorted { color:var(--green); }
+    .tbl td { padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.04);
+              font-size:13px; white-space:nowrap; }
+    .tbl tr:hover td { background:rgba(5,229,140,0.04); cursor:pointer; }
+    .tbl tr.selected td { background:rgba(5,229,140,0.08); }
+
+    /* ── Buttons ── */
+    .btn { font-family:'Rajdhani',sans-serif; font-weight:700; letter-spacing:.06em;
+           text-transform:uppercase; padding:6px 14px; border-radius:4px; font-size:12px;
+           cursor:pointer; transition:all .2s; border:1px solid; }
+    .btn-green { color:var(--bg0); background:var(--green); border-color:var(--green); }
+    .btn-green:hover { background:#04cf7e; }
+    .btn-ghost { color:#7a9ab8; background:transparent; border-color:rgba(255,255,255,0.1); }
+    .btn-ghost:hover { color:var(--text); border-color:rgba(255,255,255,0.25); }
+    .btn-track { font-family:'Rajdhani',sans-serif; font-weight:700; font-size:11px;
+                 letter-spacing:.05em; padding:3px 10px; border-radius:3px; border:1px solid; cursor:pointer; }
+    .btn-track.off { color:var(--green); border-color:rgba(5,229,140,0.3); background:rgba(5,229,140,0.06); }
+    .btn-track.off:hover { background:rgba(5,229,140,0.15); }
+    .btn-track.on  { color:var(--amber); border-color:rgba(255,149,0,0.4); background:rgba(255,149,0,0.08); }
+    .btn-track.on:hover { background:rgba(255,149,0,0.18); }
+
+    /* ── Misc ── */
+    .addr { font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); }
+    .pos  { color:var(--green); } .neg { color:var(--red); }
+    .live-dot { width:7px; height:7px; border-radius:50%; background:var(--green); animation:pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+    .spin { animation:spin 1s linear infinite; }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    .fade-up { animation:fadeUp .35s ease-out; }
+    @keyframes fadeUp { from{transform:translateY(8px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+    /* ── Alert cards ── */
+    .alert-normal { border-left:3px solid var(--green); background:rgba(5,229,140,0.04); }
+    .alert-smart  { border-left:3px solid var(--cyan);  background:rgba(0,196,255,0.06); }
+    .alert-fade   { border-left:3px solid var(--red);   background:rgba(255,60,90,0.05); }
+    .alert-card   { padding:10px 12px; margin-bottom:6px; border-radius:0 4px 4px 0; }
+
+    /* ── Badge ── */
+    .badge { font-family:'Space Mono',monospace; font-size:10px; padding:2px 7px; border-radius:3px; }
+    .b-green { background:rgba(5,229,140,0.12);  color:var(--green); }
+    .b-red   { background:rgba(255,60,90,0.12);  color:var(--red); }
+    .b-amber { background:rgba(255,149,0,0.15);  color:var(--amber); }
+    .b-cyan  { background:rgba(0,196,255,0.12);  color:var(--cyan); }
+    .b-gray  { background:rgba(90,122,154,0.15); color:var(--muted); }
+
+    /* ── Stat card ── */
+    .stat-card { background:var(--bg2); border:1px solid rgba(5,229,140,0.1); border-radius:5px; padding:10px 14px; }
+
+    /* ── Market tile ── */
+    .market-tile { background:var(--bg2); border:1px solid rgba(5,229,140,0.08);
+                   border-radius:6px; padding:14px; transition:border-color .2s; }
+    .market-tile:hover { border-color:rgba(5,229,140,0.25); }
+    .price-bar { height:5px; border-radius:3px; background:var(--bg4); overflow:hidden; margin-top:8px; }
+    .price-fill { height:100%; transition:width .6s; }
+
+    /* ── Tooltip ── */
+    .tip { position:relative; cursor:help; }
+    .tip::after { content:attr(data-tip); position:absolute; bottom:100%; left:50%;
+      transform:translateX(-50%) translateY(-6px); background:var(--bg3); color:var(--text);
+      font-size:11px; padding:5px 9px; border-radius:4px; white-space:nowrap; max-width:240px;
+      white-space:normal; text-align:center; opacity:0; pointer-events:none;
+      transition:opacity .2s; z-index:50; font-family:'DM Sans',sans-serif; font-weight:400;
+      border:1px solid rgba(255,255,255,0.1); }
+    .tip:hover::after { opacity:1; }
+
+    /* ── Input ── */
+    .inp { background:var(--bg2); border:1px solid rgba(5,229,140,0.15); color:var(--text);
+           border-radius:4px; padding:6px 12px; font-family:'DM Sans',sans-serif;
+           font-size:13px; outline:none; transition:border-color .2s; width:100%; }
+    .inp:focus { border-color:rgba(5,229,140,0.4); }
+    .inp::placeholder { color:#2a4a62; }
+
+    /* ── Detail panel ── */
+    #detail-panel { transition:transform .3s ease, opacity .3s ease; }
+    #detail-panel.hidden { transform:translateX(20px); opacity:0; pointer-events:none; }
+
+    /* ── How It Works ── */
+    .how-card { background:var(--bg2); border:1px solid rgba(5,229,140,0.1);
+                border-radius:8px; padding:20px; }
+    .how-step { display:flex; gap:16px; align-items:flex-start; margin-bottom:20px; }
+    .how-num  { width:32px; height:32px; border-radius:50%; background:rgba(5,229,140,0.15);
+                color:var(--green); font-family:'Rajdhani',sans-serif; font-weight:700;
+                font-size:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+
+    /* ── Tracking section ── */
+    #tracking-chevron { transition:transform .2s; }
+
+    /* ── Ticker ── */
+    .ticker-wrap { overflow:hidden; background:var(--bg2); border-bottom:1px solid rgba(5,229,140,0.12); }
+    .ticker-inner { display:flex; animation:ticker 40s linear infinite; white-space:nowrap; }
+    .ticker-inner:hover { animation-play-state:paused; }
+    @keyframes ticker { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+
+    @media(max-width:768px){ .hide-mob{display:none!important} }
+  </style>
+</head>
+<body class="z1">
+
+<!-- ══════════════════ HEADER ══════════════════ -->
+<header class="z1 sticky top-0 z-50"
+  style="background:rgba(4,8,16,0.96);backdrop-filter:blur(12px);border-bottom:1px solid rgba(5,229,140,0.15);">
+  <div class="flex items-center justify-between px-4 py-2 gap-3">
+
+    <!-- Logo -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <polygon points="12,2 22,8 22,16 12,22 2,16 2,8" stroke="#05e58c" stroke-width="1.5" fill="none"/>
+          <circle cx="12" cy="12" r="3" fill="#05e58c" fill-opacity=".3"/>
+          <circle cx="12" cy="12" r="1.5" fill="#05e58c"/>
+        </svg>
+        <span style="font-family:'Rajdhani',sans-serif;font-weight:700;font-size:17px;color:#05e58c;letter-spacing:.18em;">POLYTRACK</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <div class="live-dot"></div>
+        <span class="text-xs font-mono hide-mob" style="color:#3a6a4a;">LIVE</span>
+      </div>
+    </div>
+
+    <!-- Stats row -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="stat-card flex items-center gap-2 py-1 px-3 hide-mob tip"
+           data-tip="Total wallets we've discovered">
+        <span class="text-xs" style="color:var(--muted);">WALLETS</span>
+        <span class="font-mono text-sm" style="color:var(--cyan);" id="hdr-wallets">—</span>
+      </div>
+      <div class="stat-card flex items-center gap-2 py-1 px-3 hide-mob tip"
+           data-tip="Top-grade traders (A or A+)">
+        <span class="text-xs" style="color:#3a6a4a;">ELITE</span>
+        <span class="font-mono text-sm pos" id="hdr-elite">—</span>
+      </div>
+      <div class="stat-card flex items-center gap-2 py-1 px-3 hide-mob tip"
+           data-tip="Consistently losing wallets — bet opposite">
+        <span class="text-xs" style="color:#6a3a4a;">FADE</span>
+        <span class="font-mono text-sm neg" id="hdr-fade">—</span>
+      </div>
+      <div class="stat-card flex items-center gap-2 py-1 px-3 tip"
+           data-tip="Unread alerts from wallets you're tracking">
+        <span class="text-xs" style="color:#7a5500;">ALERTS</span>
+        <span class="font-mono text-sm" style="color:var(--amber);" id="hdr-alerts">—</span>
+      </div>
+      <div class="stat-card flex items-center gap-2 py-1 px-3 tip hide-mob"
+           data-tip="⚡ Multiple top traders just bet the same way">
+        <span class="text-xs" style="color:#3a5a78;">⚡ SIGNALS</span>
+        <span class="font-mono text-sm" style="color:var(--cyan);" id="hdr-signals">—</span>
+      </div>
+      <button onclick="triggerRefresh()" class="btn btn-ghost flex items-center gap-1.5">
+        <svg id="refresh-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        <span class="hide-mob">REFRESH</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Ticker -->
+  <div class="ticker-wrap h-7 flex items-center" id="ticker-wrap" style="display:none!important;">
+    <div class="ticker-inner text-xs font-mono" id="ticker-inner" style="color:var(--amber);"></div>
+  </div>
+</header>
+
+<!-- ══════════════════ SMART ALERT BANNER ══════════════════ -->
+<div id="smart-banner" class="z1" style="display:none;background:rgba(0,196,255,0.07);border-bottom:1px solid rgba(0,196,255,0.2);">
+  <div class="flex items-center justify-between px-4 py-2">
+    <div class="flex items-center gap-2">
+      <span style="font-size:16px;">⚡</span>
+      <span class="font-heading font-700 text-sm" style="color:var(--cyan);">CONVERGENCE SIGNAL</span>
+      <span class="badge b-cyan" id="signal-count">0</span>
+      <span class="text-xs hide-mob" style="color:#5a9ab8;">Multiple top traders just bet the same way</span>
+    </div>
+    <button onclick="markAllRead()" class="text-xs hover:text-cyan transition-colors" style="color:rgba(0,196,255,0.5);">DISMISS</button>
+  </div>
+</div>
+
+<!-- ══════════════════ MAIN LAYOUT ══════════════════ -->
+<div class="z1 flex" style="height:calc(100vh - 52px);">
+
+  <!-- ── LEFT SIDEBAR ── -->
+  <aside class="flex-shrink-0 flex flex-col" id="sidebar"
+    style="width:270px;border-right:1px solid rgba(5,229,140,0.1);background:var(--bg1);overflow:hidden;">
+
+    <!-- Alert feed header -->
+    <div class="panel-hd flex items-center justify-between" style="border-radius:0;">
+      <div class="flex items-center gap-2">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.5">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span class="font-heading text-xs tracking-widest" style="color:var(--amber);">ALERT FEED</span>
+      </div>
+      <span class="badge b-amber" id="sidebar-unread">0</span>
+    </div>
+
+    <!-- Add wallet input -->
+    <div class="p-3 border-b" style="border-color:rgba(5,229,140,0.08);">
+      <div class="flex gap-2">
+        <input id="wallet-input" type="text" placeholder="Paste a 0x… wallet address" class="inp text-xs"
+               style="font-family:'Space Mono',monospace;" onkeydown="if(event.key==='Enter')addWallet()"/>
+        <button onclick="addWallet()" class="btn btn-green text-xs px-3">+ADD</button>
+      </div>
+      <p class="text-xs mt-1.5" style="color:var(--muted);">Track any Polymarket wallet</p>
+    </div>
+
+    <!-- Tracking list (collapsible) -->
+    <div class="px-3 pt-2.5 pb-1">
+      <button onclick="toggleTracking()" class="flex items-center justify-between w-full mb-1">
+        <span class="text-xs font-heading tracking-wider" style="color:var(--muted);">TRACKING</span>
+        <svg id="tracking-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none"
+             stroke="var(--muted)" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div id="tagged-wallets-container" class="space-y-1">
+        <p class="text-xs text-center py-2" style="color:#2a4060;">No wallets tracked yet</p>
+      </div>
+    </div>
+
+    <!-- Alerts list -->
+    <div class="flex-1 overflow-y-auto px-3 pb-3 mt-1">
+      <p class="text-xs font-heading tracking-wider mb-2" style="color:var(--muted);">RECENT BETS</p>
+      <div id="alerts-container">
+        <p class="text-xs text-center py-4" style="color:#2a4060;">Tag wallets to see their bets here</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN CONTENT ── -->
+  <main class="flex-1 flex flex-col overflow-hidden">
+
+    <!-- Tabs -->
+    <div class="flex items-center border-b" style="border-color:rgba(5,229,140,0.1);background:var(--bg1);">
+      <button class="tab active" data-tab="top"    onclick="switchTab('top')">🏆 Top Traders</button>
+      <button class="tab"        data-tab="fade"   onclick="switchTab('fade')">⚠️ Fade List</button>
+      <button class="tab"        data-tab="markets"onclick="switchTab('markets')">📊 Markets</button>
+      <button class="tab"        data-tab="howto"  onclick="switchTab('howto')">❓ How It Works</button>
+      <div class="flex-1"></div>
+      <!-- Category filter (top traders) -->
+      <div id="cat-filter" class="flex items-center gap-2 pr-3">
+        <span class="text-xs" style="color:var(--muted);">FILTER:</span>
+        <select id="cat-select" onchange="changeCat(this.value)"
+          class="text-xs px-2 py-1 rounded font-mono"
+          style="background:var(--bg2);color:#7a9ab8;border:1px solid rgba(5,229,140,0.15);outline:none;">
+          <option value="all">All Categories</option>
+          <option value="crypto">₿ Crypto</option>
+          <option value="politics">🗳️ Politics</option>
+          <option value="sports">🏆 Sports</option>
+          <option value="finance">📈 Finance</option>
+          <option value="world">🌍 World Events</option>
+        </select>
+        <select id="window-select" onchange="changeWindow(this.value)"
+          class="text-xs px-2 py-1 rounded font-mono"
+          style="background:var(--bg2);color:#7a9ab8;border:1px solid rgba(5,229,140,0.15);outline:none;">
+          <option value="today">Today</option>
+          <option value="weekly">This Week</option>
+          <option value="monthly">This Month</option>
+          <option value="all">All Time</option>
+        </select>
+        <select id="sort-select" onchange="changeSort(this.value)"
+          class="text-xs px-2 py-1 rounded font-mono"
+          style="background:var(--bg2);color:#7a9ab8;border:1px solid rgba(5,229,140,0.15);outline:none;">
+          <option value="grade_score">Best Grade</option>
+          <option value="profit_all">Most Profit</option>
+          <option value="roi">Best ROI %</option>
+          <option value="clv_score">Beats Market</option>
+          <option value="win_rate">Win Rate</option>
+          <option value="trades_count">Most Trades</option>
+          <option value="volume">Most Volume</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ── TAB: TOP TRADERS ── -->
+    <div id="tab-top" class="flex-1 overflow-y-auto">
+      <div class="p-3">
+        <!-- Context banner -->
+        <div class="mb-3 px-4 py-3 rounded-lg" style="background:rgba(5,229,140,0.05);border:1px solid rgba(5,229,140,0.12);">
+          <p class="text-xs" style="color:#5a9a7a;line-height:1.6;">
+            🏆 <strong style="color:var(--green);">A+ and A grade</strong> traders are your best copy targets —
+            they win consistently and enter <em>before</em> the market moves.
+            Click any row to see their open bets, then hit <strong>TRACK</strong> to get alerts when they bet.
+            <span style="color:#3a5a48;">· Profit figures are scraped directly from <strong>polymarket.com/leaderboard</strong> — these are real numbers.</span>
+          </p>
+        </div>
+
+        <div id="lb-loading" class="flex items-center justify-center py-16 gap-3">
+          <svg class="spin" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+          </svg>
+          <span class="text-sm" style="color:#3a6a5a;">Loading top traders…</span>
+        </div>
+
+        <div id="lb-table-wrap" class="panel" style="display:none;">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:36px;">#</th>
+                <th class="text-left">TRADER</th>
+                <th class="text-center tip" data-tip="Overall grade based on win rate, profit, and timing. A+ = elite, F = fading">
+                  GRADE ▾</th>
+                <th class="text-right tip hide-mob" data-tip="Real profit from Polymarket leaderboard" onclick="changeSort('profit_all')" data-col="profit_all">
+                  PROFIT</th>
+                <th class="text-right tip hide-mob" data-tip="Profit as a % of total money bet. Higher = more efficient" onclick="changeSort('roi')" data-col="roi">
+                  RETURN %</th>
+                <th class="text-right tip hide-mob" data-tip="How often they win. 55%+ is good, 60%+ is excellent" onclick="changeSort('win_rate')" data-col="win_rate">
+                  WIN RATE</th>
+                <th class="text-right tip hide-mob" data-tip="Do they enter BEFORE the price moves? Positive = they're early. This is the best signal of real edge." onclick="changeSort('clv_score')" data-col="clv_score">
+                  BEATS MARKET</th>
+                <th class="text-center hide-mob tip" data-tip="What type of markets they specialise in">
+                  NICHE</th>
+                <th class="text-center">ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="lb-tbody"></tbody>
+          </table>
+        </div>
+        <div id="lb-empty" class="text-center py-16" style="display:none;color:var(--muted);">
+          <p class="font-heading text-lg">No traders loaded yet</p>
+          <p class="text-sm mt-2">Click REFRESH in the top right to load data from Polymarket</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TAB: FADE LIST ── -->
+    <div id="tab-fade" class="flex-1 overflow-y-auto p-3" style="display:none;">
+      <div class="mb-3 px-4 py-3 rounded-lg" style="background:rgba(255,60,90,0.06);border:1px solid rgba(255,60,90,0.15);">
+        <p class="text-xs" style="color:#9a5a68;line-height:1.6;">
+          ⚠️ These are <strong style="color:var(--red);">consistently losing traders</strong>.
+          When they bet YES, consider betting NO — and vice versa.
+          This is called <strong>"fading"</strong> and can be just as profitable as copying winners.
+          Use with caution and always do your own research.
+        </p>
+      </div>
+      <div id="fade-loading" class="flex items-center justify-center py-16 gap-3">
+        <svg class="spin" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+        </svg>
+        <span class="text-sm" style="color:#6a3a5a;">Loading fade list…</span>
+      </div>
+      <div id="fade-table-wrap" class="panel" style="display:none;">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:36px;">#</th>
+              <th class="text-left">TRADER</th>
+              <th class="text-center">GRADE</th>
+              <th class="text-right">TOTAL LOSS</th>
+              <th class="text-right hide-mob">RETURN %</th>
+              <th class="text-right hide-mob">WIN RATE</th>
+              <th class="text-center hide-mob">NICHE</th>
+              <th class="text-center">WHAT TO DO</th>
+            </tr>
+          </thead>
+          <tbody id="fade-tbody"></tbody>
+        </table>
+      </div>
+      <div id="fade-empty" class="text-center py-16" style="display:none;color:var(--muted);">
+        <p class="font-heading text-lg">No fade candidates yet</p>
+        <p class="text-sm mt-2">Needs more trade data. Click REFRESH to load.</p>
+      </div>
+    </div>
+
+    <!-- ── TAB: MARKETS ── -->
+    <div id="tab-markets" class="flex-1 overflow-y-auto p-3" style="display:none;">
+      <div class="mb-3 px-4 py-3 rounded-lg" style="background:rgba(0,196,255,0.05);border:1px solid rgba(0,196,255,0.12);">
+        <p class="text-xs" style="color:#3a7a9a;line-height:1.6;">
+          📊 These are <strong style="color:var(--cyan);">active prediction markets</strong> on Polymarket.
+          Prices show the crowd's probability — e.g. <strong>73¢</strong> means "73% chance of YES".
+          Use this to find markets where tracked wallets are betting.
+        </p>
+      </div>
+      <!-- Category tabs for markets -->
+      <div class="flex gap-2 mb-3 flex-wrap">
+        <button onclick="filterMarkets('all')" class="market-cat-btn active btn btn-ghost text-xs" data-cat="all">All</button>
+        <button onclick="filterMarkets('crypto')"   class="market-cat-btn btn btn-ghost text-xs" data-cat="crypto">₿ Crypto</button>
+        <button onclick="filterMarkets('politics')" class="market-cat-btn btn btn-ghost text-xs" data-cat="politics">🗳️ Politics</button>
+        <button onclick="filterMarkets('sports')"   class="market-cat-btn btn btn-ghost text-xs" data-cat="sports">🏆 Sports</button>
+        <button onclick="filterMarkets('finance')"  class="market-cat-btn btn btn-ghost text-xs" data-cat="finance">📈 Finance</button>
+        <button onclick="filterMarkets('world')"    class="market-cat-btn btn btn-ghost text-xs" data-cat="world">🌍 World</button>
+      </div>
+      <div id="markets-loading" class="flex items-center justify-center py-16 gap-3">
+        <svg class="spin" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+        </svg>
+      </div>
+      <div id="markets-grid" class="grid gap-3" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));display:none;"></div>
+      <div id="markets-empty" class="text-center py-16" style="display:none;color:var(--muted);">No markets loaded. Hit REFRESH.</div>
+    </div>
+
+    <!-- ── TAB: HOW IT WORKS ── -->
+    <div id="tab-howto" class="flex-1 overflow-y-auto p-4" style="display:none;">
+      <div class="max-w-3xl mx-auto space-y-4">
+
+        <h2 class="font-heading text-2xl" style="color:var(--green);">How to Use POLYTRACK</h2>
+        <p class="text-sm" style="color:var(--muted);line-height:1.7;">
+          Polymarket is a prediction market — people bet real money on real events.
+          Some traders are consistently right. This tool finds them and alerts you when they bet.
+        </p>
+
+        <div class="how-card">
+          <h3 class="font-heading text-lg mb-3" style="color:var(--cyan);">The Grade System</h3>
+          <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div class="text-center p-3 rounded" style="background:var(--bg3);">
+              <div class="grade grade-Ap mx-auto mb-2">A+</div>
+              <p class="text-xs font-heading" style="color:var(--green);">Elite Trader</p>
+              <p class="text-xs mt-1" style="color:var(--muted);">Copy with confidence</p>
+            </div>
+            <div class="text-center p-3 rounded" style="background:var(--bg3);">
+              <div class="grade grade-A mx-auto mb-2">A</div>
+              <p class="text-xs font-heading" style="color:var(--green);">Strong Trader</p>
+              <p class="text-xs mt-1" style="color:var(--muted);">Good copy target</p>
+            </div>
+            <div class="text-center p-3 rounded" style="background:var(--bg3);">
+              <div class="grade grade-Bp mx-auto mb-2">B+</div>
+              <p class="text-xs font-heading" style="color:var(--cyan);">Good Trader</p>
+              <p class="text-xs mt-1" style="color:var(--muted);">Watch first</p>
+            </div>
+            <div class="text-center p-3 rounded" style="background:var(--bg3);">
+              <div class="grade grade-F mx-auto mb-2">F</div>
+              <p class="text-xs font-heading" style="color:var(--red);">Losing Trader</p>
+              <p class="text-xs mt-1" style="color:var(--muted);">Consider fading</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="how-card">
+          <h3 class="font-heading text-lg mb-4" style="color:var(--cyan);">Step-by-Step Guide</h3>
+          <div class="how-step">
+            <div class="how-num">1</div>
+            <div>
+              <p class="font-heading text-base" style="color:var(--text);">Find top traders</p>
+              <p class="text-sm mt-1" style="color:var(--muted);line-height:1.6;">
+                Go to <strong>🏆 Top Traders</strong> and sort by <em>Best Grade</em>.
+                Focus on A+ and A grade wallets — these have the best track records.
+                Check their <strong>Win Rate</strong> and <strong>Beats Market</strong> score.
+              </p>
+            </div>
+          </div>
+          <div class="how-step">
+            <div class="how-num">2</div>
+            <div>
+              <p class="font-heading text-base" style="color:var(--text);">Track a wallet</p>
+              <p class="text-sm mt-1" style="color:var(--muted);line-height:1.6;">
+                Click a trader row to see their open positions and trade history.
+                Hit <strong>TRACK</strong> to start monitoring them.
+                Every ~30 seconds the app checks if they've placed a new bet.
+              </p>
+            </div>
+          </div>
+          <div class="how-step">
+            <div class="how-num">3</div>
+            <div>
+              <p class="font-heading text-base" style="color:var(--text);">Read the alert</p>
+              <p class="text-sm mt-1" style="color:var(--muted);line-height:1.6;">
+                Alerts appear in the left sidebar in plain English.
+                <span style="color:var(--green);">Green alerts</span> = good traders betting.
+                <span style="color:var(--cyan);">Blue alerts (⚡ Signal)</span> = multiple top traders betting the same way — strongest signal.
+                <span style="color:var(--red);">Red alerts</span> = losing trader bet (consider the opposite).
+              </p>
+            </div>
+          </div>
+          <div class="how-step">
+            <div class="how-num">4</div>
+            <div>
+              <p class="font-heading text-base" style="color:var(--text);">Act quickly — timing matters</p>
+              <p class="text-sm mt-1" style="color:var(--muted);line-height:1.6;">
+                The best trades happen <strong>before</strong> the price moves.
+                If you see an alert and the price hasn't moved much yet, that's your window.
+                If the price already jumped, the opportunity may be gone.
+              </p>
+            </div>
+          </div>
+          <div class="how-step" style="margin-bottom:0;">
+            <div class="how-num">5</div>
+            <div>
+              <p class="font-heading text-base" style="color:var(--text);">Size your bets sensibly</p>
+              <p class="text-sm mt-1" style="color:var(--muted);line-height:1.6;">
+                Never go all-in on one copy trade. Suggested sizing:<br/>
+                <span style="color:var(--green);">A+ wallet:</span> max 5% of your bankroll per bet<br/>
+                <span style="color:var(--cyan);">A wallet:</span> max 3%<br/>
+                <span style="color:#7a9ab8;">B+ wallet:</span> max 1–2%<br/>
+                This way one bad trade can't wipe you out.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="how-card">
+          <h3 class="font-heading text-lg mb-3" style="color:var(--cyan);">Key Metrics Explained</h3>
+          <div class="space-y-3">
+            <div class="flex gap-3 p-3 rounded" style="background:var(--bg3);">
+              <span class="badge b-green" style="align-self:flex-start;margin-top:2px;">BEATS MARKET</span>
+              <p class="text-sm" style="color:var(--muted);line-height:1.6;">
+                Did the trader enter <em>before</em> prices moved in their direction?
+                Positive = yes, they're early. This is the #1 indicator of real edge vs lucky guessing.
+              </p>
+            </div>
+            <div class="flex gap-3 p-3 rounded" style="background:var(--bg3);">
+              <span class="badge b-cyan" style="align-self:flex-start;margin-top:2px;">WIN RATE</span>
+              <p class="text-sm" style="color:var(--muted);line-height:1.6;">
+                % of bets that resolved in their favour. 50% = random.
+                55%+ on real bets is good. 65%+ is exceptional.
+                High win rate on low-odds bets is less impressive than 60% on uncertain markets.
+              </p>
+            </div>
+            <div class="flex gap-3 p-3 rounded" style="background:var(--bg3);">
+              <span class="badge b-amber" style="align-self:flex-start;margin-top:2px;">⚡ SIGNAL</span>
+              <p class="text-sm" style="color:var(--muted);line-height:1.6;">
+                Two or more tracked wallets bet the same side on the same market within 15 minutes.
+                This is your strongest signal — it suggests informed money moving together.
+              </p>
+            </div>
+            <div class="flex gap-3 p-3 rounded" style="background:var(--bg3);">
+              <span class="badge b-red" style="align-self:flex-start;margin-top:2px;">FADE</span>
+              <p class="text-sm" style="color:var(--muted);line-height:1.6;">
+                A consistently losing wallet. When they bet YES, the market tends to go NO.
+                Track them and bet the opposite side. This only works on traders with many trades (10+).
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="how-card">
+          <h3 class="font-heading text-lg mb-2" style="color:var(--red);">⚠️ What NOT to Do</h3>
+          <ul class="text-sm space-y-2" style="color:var(--muted);line-height:1.7;">
+            <li>❌ <strong style="color:var(--text);">Blindly copy</strong> — always check if the price has already moved before you enter</li>
+            <li>❌ <strong style="color:var(--text);">Chase alerts</strong> — if price already jumped 20¢ since their entry, skip it</li>
+            <li>❌ <strong style="color:var(--text);">Copy with more than 5% of bankroll</strong> on any single bet</li>
+            <li>❌ <strong style="color:var(--text);">Copy wallets graded B or lower</strong> — not enough edge to be worth it</li>
+            <li>❌ <strong style="color:var(--text);">Ignore market liquidity</strong> — thin markets ($50k or less) are hard to exit</li>
+          </ul>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ── WALLET DETAIL PANEL ── -->
+  <aside id="detail-panel" class="hidden flex-shrink-0 flex flex-col"
+    style="width:320px;border-left:1px solid rgba(5,229,140,0.1);background:var(--bg1);overflow:hidden;">
+    <div class="panel-hd flex items-center justify-between" style="border-radius:0;">
+      <span class="font-heading text-xs tracking-widest" style="color:#7ab0c8;">WALLET DETAIL</span>
+      <button onclick="closeDetail()" style="color:var(--muted);font-size:14px;" class="hover:text-red-400 transition-colors">✕ CLOSE</button>
+    </div>
+    <div id="detail-content" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
+  </aside>
+
+</div><!-- end main layout -->
+
+<script>
+  const API = 'http://localhost:8000';
+  const POLL_MS = 30_000;
+  let pollTimer = null;
+  let currentSort = 'grade_score';
+  let currentCat  = 'all';
+  let currentMarketCat = 'all';
+  let selectedWallet = null;
+  let lbData = [];
+  let trackingOpen = true;
+
+  // ── Boot ──────────────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    loadStats(); loadLeaderboard(); loadAlerts();
+    pollTimer = setInterval(() => { loadStats(); loadAlerts(); if(selectedWallet) loadWalletDetail(selectedWallet,false); }, POLL_MS);
+  });
+
+  // ── Stats ─────────────────────────────────────────────────────────────────
+  async function loadStats() {
+    try {
+      const d = await api('/api/stats');
+      set('hdr-wallets', fmt_num(d.total_wallets));
+      set('hdr-elite',   fmt_num(d.elite_wallets));
+      set('hdr-fade',    fmt_num(d.fade_wallets));
+      set('hdr-alerts',  d.unread_alerts || 0);
+      set('hdr-signals', d.smart_alerts  || 0);
+      set('sidebar-unread', d.unread_alerts || 0);
+
+      const smartBanner = document.getElementById('smart-banner');
+      const signalCount = document.getElementById('signal-count');
+      if (d.smart_alerts > 0) {
+        smartBanner.style.display = 'block';
+        signalCount.textContent   = d.smart_alerts;
+      } else {
+        smartBanner.style.display = 'none';
+      }
+    } catch(e) {}
+  }
+
+  // ── Leaderboard ───────────────────────────────────────────────────────────
+  async function loadLeaderboard() {
+    show('lb-loading'); hide('lb-table-wrap'); hide('lb-empty');
+    try {
+      const catParam = currentCat !== 'all' ? `&category=${currentCat}` : '';
+      lbData = await api(`/api/leaderboard?sort_by=${currentSort}&limit=100&window=${currentWindow}${catParam}`);
+      renderLeaderboard(lbData);
+    } catch(e) { show('lb-empty'); } finally { hide('lb-loading'); }
+  }
+
+  function renderLeaderboard(data) {
+    const tbody = document.getElementById('lb-tbody');
+    if (!data || data.length === 0) { show('lb-empty'); return; }
+    show('lb-table-wrap');
+
+    document.querySelectorAll('.tbl th[data-col]').forEach(th =>
+      th.classList.toggle('sorted', th.dataset.col === currentSort));
+
+    tbody.innerHTML = data.map((w, i) => {
+      const addr   = w.address || '';
+      const short  = addr.slice(0,6) + '…' + addr.slice(-4);
+      const label  = w.label || short;
+      const tagged = !!w.tagged;
+      const g      = w.grade || 'NEW';
+      const gcls   = gradeClass(g);
+      const pAll   = w.profit_all || 0;
+      const roi    = w.roi || 0;
+      const wr     = w.win_rate || 0;
+      const clv    = w.clv_score || 0;
+      const cat    = w.category_emoji || '❓';
+      const glabel = w.grade_label || g;
+
+      const clvTxt = clv > 0.02 ? `<span class="pos">+${(clv*100).toFixed(1)}¢ early</span>`
+                   : clv < -0.02 ? `<span class="neg">${(clv*100).toFixed(1)}¢ late</span>`
+                   : `<span style="color:var(--muted);">~avg</span>`;
+
+      return `
+        <tr onclick="openWallet('${addr}')" class="${selectedWallet===addr?'selected':''}">
+          <td class="font-mono text-xs" style="color:var(--muted);">${i+1}</td>
+          <td>
+            <div class="flex flex-col gap-0.5">
+              <span class="text-sm font-body" style="color:var(--text);">${esc(label)}</span>
+              <span class="addr">${short}</span>
+            </div>
+          </td>
+          <td class="text-center">
+            <div class="flex flex-col items-center gap-0.5">
+              <div class="grade ${gcls}">${g}</div>
+              <span class="text-xs hide-mob" style="color:var(--muted);font-size:9px;">${esc(glabel)}</span>
+            </div>
+          </td>
+          <td class="text-right font-mono text-sm hide-mob ${(w.profit_all||0)>=0?'pos':'neg'}">${fmt_usd(w.profit_all||0)}</td>
+          <td class="text-right font-mono text-xs hide-mob ${roi>=0?'pos':'neg'}">${fmt_pct(roi)}</td>
+          <td class="text-right font-mono text-xs hide-mob ${wr>=55?'pos':wr<45?'neg':''}">${wr>0?fmt_pct(wr):'—'}</td>
+          <td class="text-right text-xs hide-mob">${clvTxt}</td>
+          <td class="text-center hide-mob"><span title="${CATEGORY_NAMES[w.top_category]||''}">${cat}</span></td>
+          <td class="text-center">
+            <button onclick="event.stopPropagation();toggleTag('${addr}',${tagged})"
+              class="btn-track ${tagged?'on':'off'}">${tagged?'★ UNTRACK':'☆ TRACK'}</button>
+          </td>
+        </tr>`;
+    }).join('');
+  }
+
+  const CATEGORY_NAMES = { crypto:'Crypto markets', politics:'Politics & elections',
+    sports:'Sports', finance:'Finance & economy', world:'World events', general:'General' };
+
+  let currentWindow = 'monthly';
+  function changeWindow(v) { currentWindow = v; loadLeaderboard(); }
+  function changeSort(v) { currentSort = v; document.getElementById('sort-select').value = v; loadLeaderboard(); }
+  function changeCat(v)  { currentCat  = v; loadLeaderboard(); }
+
+  // ── Fade List ─────────────────────────────────────────────────────────────
+  async function loadFadeList() {
+    show('fade-loading'); hide('fade-table-wrap'); hide('fade-empty');
+    try {
+      const data = await api('/api/fade-list?limit=50');
+      renderFadeList(data);
+    } catch(e) { show('fade-empty'); } finally { hide('fade-loading'); }
+  }
+
+  function renderFadeList(data) {
+    const tbody = document.getElementById('fade-tbody');
+    if (!data || data.length === 0) { show('fade-empty'); return; }
+    show('fade-table-wrap');
+    tbody.innerHTML = data.map((w, i) => {
+      const addr  = w.address || '';
+      const short = addr.slice(0,6) + '…' + addr.slice(-4);
+      const label = w.label || short;
+      const pAll  = w.profit_all || 0;
+      const roi   = w.roi || 0;
+      const wr    = w.win_rate || 0;
+      const cat   = w.category_emoji || '❓';
+      return `
+        <tr onclick="openWallet('${addr}')">
+          <td class="font-mono text-xs" style="color:var(--muted);">${i+1}</td>
+          <td><div class="flex flex-col gap-0.5">
+            <span class="text-sm" style="color:var(--text);">${esc(label)}</span>
+            <span class="addr">${short}</span>
+          </div></td>
+          <td class="text-center"><div class="grade grade-F">F</div></td>
+          <td class="text-right font-mono text-sm neg">${fmt_usd(pAll)}</td>
+          <td class="text-right font-mono text-xs neg hide-mob">${fmt_pct(roi)}</td>
+          <td class="text-right font-mono text-xs hide-mob">${wr>0?fmt_pct(wr):'—'}</td>
+          <td class="text-center hide-mob">${cat}</td>
+          <td class="text-center"><span class="badge b-red text-xs">BET OPPOSITE</span></td>
+        </tr>`;
+    }).join('');
+  }
+
+  // ── Alerts ────────────────────────────────────────────────────────────────
+  async function loadAlerts() {
+    try {
+      const alerts = await api('/api/alerts?limit=60');
+      renderAlerts(alerts);
+      renderTaggedWallets();
+      buildTicker(alerts);
+    } catch(e) {}
+  }
+
+  function renderAlerts(alerts) {
+    const c = document.getElementById('alerts-container');
+    if (!alerts || alerts.length === 0) {
+      c.innerHTML = '<p class="text-xs text-center py-4" style="color:#2a4060;">Tag wallets to see their bets here</p>';
+      return;
+    }
+    c.innerHTML = alerts.map(a => {
+      const type    = a.alert_type || 'normal';
+      const typeCls = type === 'smart' ? 'alert-smart' : type === 'fade' ? 'alert-fade' : 'alert-normal';
+      const typeIcon= type === 'smart' ? '⚡' : type === 'fade' ? '🔴' : '🟢';
+      const plain   = a.plain_english || `${a.wallet_label||a.wallet?.slice(0,8)} bet on ${truncate(a.market_question||'',50)}`;
+      const ts      = fmt_time(a.timestamp);
+      const isNew   = !a.seen;
+
+      return `
+        <div class="alert-card ${typeCls} ${isNew?'fade-up':''}">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs" style="color:var(--muted);">${typeIcon} ${ts}</span>
+            ${isNew ? '<span class="badge b-amber" style="font-size:9px;">NEW</span>' : ''}
+          </div>
+          <p class="text-xs leading-relaxed" style="color:#b0d0e8;">${esc(plain)}</p>
+        </div>`;
+    }).join('');
+  }
+
+  function renderTaggedWallets() {
+    const c = document.getElementById('tagged-wallets-container');
+    const tagged = lbData.filter(w => w.tagged);
+    if (tagged.length === 0) {
+      c.innerHTML = '<p class="text-xs text-center py-2" style="color:#2a4060;">No wallets tracked yet</p>';
+      return;
+    }
+    c.innerHTML = tagged.map(w => {
+      const addr  = w.address || '';
+      const short = addr.slice(0,6) + '…' + addr.slice(-4);
+      const g     = w.grade || 'NEW';
+      return `
+        <div class="flex items-center justify-between px-2 py-1.5 rounded cursor-pointer hover:bg-white/5 transition-colors"
+             onclick="openWallet('${addr}')">
+          <div class="flex items-center gap-2">
+            <div class="live-dot" style="width:5px;height:5px;"></div>
+            <div class="grade ${gradeClass(g)}" style="width:22px;height:22px;font-size:10px;">${g}</div>
+            <span class="text-xs" style="color:var(--text);">${esc(w.label || short)}</span>
+          </div>
+          <button onclick="event.stopPropagation();toggleTag('${addr}',true)"
+            class="text-xs hover:text-red-400 transition-colors" style="color:#3a5060;">✕</button>
+        </div>`;
+    }).join('');
+  }
+
+  function buildTicker(alerts) {
+    if (!alerts || alerts.length === 0) return;
+    const inner = document.getElementById('ticker-inner');
+    const wrap  = document.getElementById('ticker-wrap');
+    const items = alerts.slice(0, 8).map(a => {
+      const plain = a.plain_english || truncate(a.market_question||'',40);
+      return `<span style="margin-right:48px;">⚡ ${esc(plain)}</span>`;
+    });
+    inner.innerHTML = items.join('') + items.join('');
+    if (alerts.some(a => !a.seen)) { wrap.style.removeProperty('display'); }
+  }
+
+  async function markAllRead() {
+    try { await api('/api/alerts/mark-read', {method:'POST'}); loadStats(); loadAlerts(); } catch(e){}
+  }
+
+  // ── Markets ───────────────────────────────────────────────────────────────
+  let allMarketsData = [];
+
+  async function loadMarkets() {
+    show('markets-loading'); hide('markets-grid'); hide('markets-empty');
+    try {
+      allMarketsData = await api('/api/markets?limit=80&sort_by=volume');
+      renderMarkets(allMarketsData);
+    } catch(e) { show('markets-empty'); } finally { hide('markets-loading'); }
+  }
+
+  function filterMarkets(cat) {
+    currentMarketCat = cat;
+    document.querySelectorAll('.market-cat-btn').forEach(b =>
+      b.classList.toggle('btn-green', b.dataset.cat === cat));
+    document.querySelectorAll('.market-cat-btn').forEach(b =>
+      b.classList.toggle('btn-ghost', b.dataset.cat !== cat));
+    const filtered = cat === 'all' ? allMarketsData : allMarketsData.filter(m => m.category === cat);
+    renderMarkets(filtered);
+  }
+
+  function renderMarkets(markets) {
+    const grid = document.getElementById('markets-grid');
+    if (!markets || markets.length === 0) { hide('markets-grid'); show('markets-empty'); return; }
+    show('markets-grid'); hide('markets-empty');
+
+    grid.innerHTML = markets.map(m => {
+      const yp  = Math.round((m.yes_price || 0.5) * 100);
+      const np  = Math.round((m.no_price  || 0.5) * 100);
+      const vol = m.volume || 0;
+      const liq = m.liquidity || 0;
+      const end = m.end_date ? fmt_date(m.end_date) : '—';
+      const emoji = m.category_emoji || '❓';
+      const yColor = yp >= 70 ? 'var(--green)' : yp >= 40 ? 'var(--cyan)' : 'var(--red)';
+      const yLabel = yp >= 65 ? 'Likely YES' : yp <= 35 ? 'Likely NO' : 'Uncertain';
+
+      return `
+        <div class="market-tile">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <p class="text-xs leading-snug flex-1" style="color:#a0c0d8;">${esc(truncate(m.question||'Unknown',75))}</p>
+            <span class="text-base flex-shrink-0">${emoji}</span>
+          </div>
+          <div class="flex items-center justify-between mb-1">
+            <div class="flex gap-3">
+              <div>
+                <span class="text-xs font-heading" style="color:#3a6a5a;">YES</span>
+                <span class="font-mono font-bold ml-1" style="color:${yColor};font-size:15px;">${yp}¢</span>
+              </div>
+              <div>
+                <span class="text-xs font-heading" style="color:#6a3a4a;">NO</span>
+                <span class="font-mono ml-1" style="color:#9a6a78;font-size:13px;">${np}¢</span>
+              </div>
+            </div>
+            <span class="text-xs" style="color:var(--muted);">Vol $${fmt_compact(vol)}</span>
+          </div>
+          <div class="price-bar"><div class="price-fill" style="width:${yp}%;background:${yColor};"></div></div>
+          <div class="flex items-center justify-between mt-2">
+            <span class="badge ${yp>=65?'b-green':yp<=35?'b-red':'b-gray'}" style="font-size:9px;">${yLabel}</span>
+            <span class="text-xs font-mono" style="color:#2a4050;">ends ${end}</span>
+          </div>
+          <div class="text-xs mt-1" style="color:#3a5060;">Liquidity: $${fmt_compact(liq)}</div>
+        </div>`;
+    }).join('');
+  }
+
+  // ── Wallet Detail ─────────────────────────────────────────────────────────
+  async function openWallet(address) {
+    selectedWallet = address;
+    const panel = document.getElementById('detail-panel');
+    panel.classList.remove('hidden');
+    document.querySelectorAll('#lb-tbody tr').forEach(tr =>
+      tr.classList.toggle('selected', tr.getAttribute('onclick')?.includes(address)));
+    await loadWalletDetail(address, true);
+  }
+
+  async function loadWalletDetail(address, showLoad=true) {
+    const content = document.getElementById('detail-content');
+    if (showLoad) content.innerHTML = `
+      <div class="flex items-center justify-center py-8 gap-3">
+        <svg class="spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+        </svg>
+        <span class="text-sm" style="color:#3a6a5a;">Loading…</span>
+      </div>`;
+    try {
+      const [wallet, positions, trades] = await Promise.all([
+        api(`/api/wallets/${address}`),
+        api(`/api/wallets/${address}/positions`),
+        api(`/api/wallets/${address}/trades?limit=30`),
+      ]);
+      renderWalletDetail(wallet, positions, trades);
+    } catch(e) {
+      content.innerHTML = '<p class="text-xs neg p-4">Failed to load wallet data</p>';
+    }
+  }
+
+  function renderWalletDetail(w, positions, trades) {
+    const addr   = w.address || '';
+    const short  = addr.slice(0,6) + '…' + addr.slice(-4);
+    const label  = w.label || short;
+    const g      = w.grade || 'NEW';
+    const gcls   = gradeClass(g);
+    const glabel = w.grade_label || g;
+    const tagged = !!w.tagged;
+    const pAll   = w.profit_all || 0;
+    const roi    = w.roi || 0;
+    const wr     = w.win_rate || 0;
+    const clv    = w.clv_score || 0;
+    const cat    = w.category_emoji || '❓';
+    const catName= CATEGORY_NAMES[w.top_category] || 'General';
+    const conf   = w.copy_confidence || 'Unknown';
+    const shouldCopy  = w.should_copy;
+    const shouldFade  = w.should_fade;
+
+    const verdictBg  = shouldCopy ? 'rgba(5,229,140,0.08)' : shouldFade ? 'rgba(255,60,90,0.08)' : 'rgba(90,122,154,0.08)';
+    const verdictBorder = shouldCopy ? 'rgba(5,229,140,0.25)' : shouldFade ? 'rgba(255,60,90,0.25)' : 'rgba(90,122,154,0.2)';
+    const verdictText   = shouldCopy ? '✅ Copy this trader' : shouldFade ? '🔴 Consider fading' : '👁️ Watch & learn';
+    const verdictSub    = shouldCopy ? `Confidence: ${conf}` : shouldFade ? 'Bet opposite of their trades' : 'Not enough data yet';
+    const verdictColor  = shouldCopy ? 'var(--green)' : shouldFade ? 'var(--red)' : 'var(--muted)';
+
+    const clvText = clv > 0.02 ? `<span class="pos">+${(clv*100).toFixed(1)}¢ ahead of market</span>` :
+                    clv < -0.02 ? `<span class="neg">${(clv*100).toFixed(1)}¢ behind market</span>` :
+                    '<span style="color:var(--muted);">Roughly average timing</span>';
+
+    const content = document.getElementById('detail-content');
+    content.innerHTML = `
+
+      <!-- Verdict card -->
+      <div class="p-3 rounded-lg" style="background:${verdictBg};border:1px solid ${verdictBorder};">
+        <p class="font-heading text-base" style="color:${verdictColor};">${verdictText}</p>
+        <p class="text-xs mt-0.5" style="color:var(--muted);">${verdictSub}</p>
+      </div>
+
+      <!-- Header -->
+      <div class="panel p-3">
+        <div class="flex items-start gap-3 mb-3">
+          <div class="grade ${gcls}" style="width:44px;height:44px;font-size:18px;flex-shrink:0;">${g}</div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-body font-600" style="color:var(--text);">${esc(label)}</p>
+            <p class="addr text-xs mt-0.5 break-all">${addr}</p>
+            <p class="text-xs mt-1" style="color:var(--muted);">${glabel} · ${cat} ${catName}</p>
+          </div>
+          <button onclick="toggleTag('${addr}',${tagged})"
+            class="btn-track ${tagged?'on':'off'} flex-shrink-0">
+            ${tagged?'★ UNTRACK':'☆ TRACK'}
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="stat-card">
+            <p class="text-xs mb-0.5 tip" data-tip="Real profit from Polymarket leaderboard" style="color:#3a6a5a;cursor:help;">TOTAL PROFIT</p>
+            <p class="font-mono text-base font-bold ${pAll>=0?'pos':'neg'}">${fmt_usd(pAll)}</p>
+          </div>
+          <div class="stat-card">
+            <p class="text-xs mb-0.5 tip" data-tip="Profit as % of total wagered" style="color:#3a6a5a;cursor:help;">RETURN %</p>
+            <p class="font-mono text-base font-bold ${roi>=0?'pos':'neg'}">${fmt_pct(roi)}</p>
+          </div>
+          <div class="stat-card">
+            <p class="text-xs mb-0.5 tip" data-tip="% of bets that went their way" style="color:#3a5a78;cursor:help;">WIN RATE</p>
+            <p class="font-mono text-sm ${wr>=55?'pos':wr<45?'neg':''}">${wr>0?fmt_pct(wr):'—'}</p>
+          </div>
+          <div class="stat-card">
+            <p class="text-xs mb-0.5 tip" data-tip="Do they enter before prices move? Positive = early, real edge." style="color:#3a5a78;cursor:help;">BEATS MARKET</p>
+            <p class="text-sm">${clvText}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Open positions -->
+      <div class="panel">
+        <div class="panel-hd flex items-center justify-between">
+          <span class="font-heading text-xs tracking-widest" style="color:#5a8a7a;">CURRENT BETS (${positions?positions.length:0})</span>
+        </div>
+        <div class="max-h-48 overflow-y-auto">
+          ${!positions||positions.length===0
+            ? '<p class="text-xs text-center py-4" style="color:#2a4060;">No open positions</p>'
+            : positions.map(p => `
+              <div class="px-3 py-2.5 border-b" style="border-color:rgba(5,229,140,0.07);">
+                <p class="text-xs leading-snug mb-1" style="color:#8ab0c8;">${esc(truncate(p.market||'',55))}</p>
+                <div class="flex items-center justify-between flex-wrap gap-1">
+                  <div class="flex items-center gap-2">
+                    <span class="badge b-green">${esc(p.outcome||'YES')}</span>
+                    <span class="font-mono text-xs" style="color:#5a8a7a;">entered @ ${pct(p.avg_price)}</span>
+                  </div>
+                  <span class="font-mono text-xs ${(p.pnl||0)>=0?'pos':'neg'}">${fmt_usd(p.pnl||0)}</span>
+                </div>
+              </div>`).join('')}
+        </div>
+      </div>
+
+      <!-- Recent trades -->
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="font-heading text-xs tracking-widest" style="color:#5a8a7a;">RECENT TRADES</span>
+        </div>
+        <div class="max-h-56 overflow-y-auto">
+          ${!trades||trades.length===0
+            ? '<p class="text-xs text-center py-4" style="color:#2a4060;">No trade history</p>'
+            : trades.map(t => {
+                const side = (t.side||t.type||'BUY').toUpperCase();
+                const isBuy = side==='BUY'||side==='ENTER';
+                const cat_e = CATEGORY_NAMES[t.category] || '';
+                return `
+                <div class="px-3 py-2 border-b" style="border-color:rgba(5,229,140,0.06);">
+                  <div class="flex items-center justify-between mb-0.5">
+                    <span class="badge ${isBuy?'b-green':'b-red'}">${isBuy?'BET YES':'BET NO'}</span>
+                    <span class="text-xs font-mono" style="color:#3a5060;">${fmt_time(t.timestamp)}</span>
+                  </div>
+                  <p class="text-xs leading-snug mb-1" style="color:#7a9ab8;">${esc(truncate(t.market||t.market_question||'',50))}</p>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    ${t.outcome?`<span class="text-xs" style="color:#6a9a8a;">${esc(t.outcome)}</span>`:''}
+                    ${t.price>0?`<span class="font-mono text-xs" style="color:#4a7a6a;">@ ${(t.price*100).toFixed(0)}¢</span>`:''}
+                    ${t.size>0?`<span class="font-mono text-xs pos">$${fmt_num(t.size,0)}</span>`:''}
+                  </div>
+                </div>`;}).join('')}
+        </div>
+      </div>
+
+      <a href="https://polymarket.com/profile/${addr}" target="_blank" rel="noopener"
+         class="btn btn-ghost w-full text-center block">↗ VIEW ON POLYMARKET</a>
+    `;
+  }
+
+  function closeDetail() {
+    selectedWallet = null;
+    document.getElementById('detail-panel').classList.add('hidden');
+    document.querySelectorAll('#lb-tbody tr').forEach(tr=>tr.classList.remove('selected'));
+  }
+
+  // ── Tabs ──────────────────────────────────────────────────────────────────
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));
+    ['top','fade','markets','howto'].forEach(id => {
+      const el = document.getElementById(`tab-${id}`);
+      if (el) el.style.display = id===tab?'block':'none';
+    });
+    document.getElementById('cat-filter').style.display = tab==='top' ? 'flex' : 'none';
+    if (tab==='fade'    && document.getElementById('fade-tbody')?.innerHTML==='')   loadFadeList();
+    if (tab==='markets' && document.getElementById('markets-grid')?.style.display!=='grid') loadMarkets();
+  }
+
+  // ── Tag ───────────────────────────────────────────────────────────────────
+  async function toggleTag(address, isTagged) {
+    try {
+      if (isTagged) await api(`/api/wallets/${address}/tag`, {method:'DELETE'});
+      else          await api(`/api/wallets/${address}/tag`, {method:'POST'});
+      await loadLeaderboard(); await loadStats();
+      if (selectedWallet===address) await loadWalletDetail(address,false);
+    } catch(e) {}
+  }
+
+  async function addWallet() {
+    const inp  = document.getElementById('wallet-input');
+    const addr = (inp.value||'').trim();
+    if (!addr || addr.length < 10) return;
+    try {
+      await api(`/api/wallets/${addr}/tag`, {method:'POST'});
+      inp.value = '';
+      await loadLeaderboard(); await loadStats();
+      openWallet(addr);
+    } catch(e) {}
+  }
+
+  // ── Tracking toggle ───────────────────────────────────────────────────────
+  function toggleTracking() {
+    trackingOpen = !trackingOpen;
+    document.getElementById('tagged-wallets-container').style.display = trackingOpen ? '' : 'none';
+    document.getElementById('tracking-chevron').style.transform = trackingOpen ? '' : 'rotate(-90deg)';
+  }
+
+  // ── Refresh ───────────────────────────────────────────────────────────────
+  async function triggerRefresh() {
+    const icon = document.getElementById('refresh-icon');
+    icon.classList.add('spin');
+    try {
+      await api('/api/refresh', {method:'POST'});
+      await new Promise(r=>setTimeout(r,2500));
+      await Promise.all([loadStats(), loadLeaderboard(), loadAlerts()]);
+    } finally { icon.classList.remove('spin'); }
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  async function api(path, opts={}) {
+    const r = await fetch(API+path, {headers:{'Content-Type':'application/json'},...opts});
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  }
+
+  function gradeClass(g) {
+    return {'A+':'grade-Ap','A':'grade-A','B+':'grade-Bp','B':'grade-B',
+            'C+':'grade-Cp','C':'grade-C','D':'grade-D','F':'grade-F','NEW':'grade-NEW'}[g]||'grade-NEW';
+  }
+
+  function set(id, val) { const el=document.getElementById(id); if(el) el.textContent=val; }
+  function show(id) { const el=document.getElementById(id); if(el) el.style.display=''; }
+  function hide(id) { const el=document.getElementById(id); if(el) el.style.display='none'; }
+
+  function fmt_usd(v) {
+    const n=Number(v)||0, p=n>=0?'+$':'-$', a=Math.abs(n);
+    if(a>=1000000) return p+(a/1000000).toFixed(2)+'M';
+    if(a>=1000)    return p+(a/1000).toFixed(1)+'K';
+    return p+a.toFixed(2);
+  }
+  function fmt_pct(v)     { const n=Number(v)||0; return (n>=0?'+':'')+n.toFixed(1)+'%'; }
+  function fmt_num(v,d=0) { const n=Number(v)||0; if(n>=1e6) return (n/1e6).toFixed(1)+'M'; if(n>=1e3) return (n/1e3).toFixed(1)+'K'; return n.toFixed(d); }
+  function fmt_compact(v) { const n=Number(v)||0; if(n>=1e6) return (n/1e6).toFixed(1)+'M'; if(n>=1e3) return (n/1e3).toFixed(0)+'K'; return n.toFixed(0); }
+  function fmt_time(ts) {
+    if(!ts) return '—';
+    try {
+      const d=new Date(ts); if(isNaN(d)) return String(ts).slice(0,16);
+      const diff=(Date.now()-d)/1000;
+      if(diff<60)    return Math.round(diff)+'s ago';
+      if(diff<3600)  return Math.round(diff/60)+'m ago';
+      if(diff<86400) return Math.round(diff/3600)+'h ago';
+      return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    } catch { return '—'; }
+  }
+  function fmt_date(ts) {
+    try { return new Date(ts).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'}); }
+    catch { return '—'; }
+  }
+  function pct(v)         { return ((Number(v)||0)*100).toFixed(0)+'¢'; }
+  function truncate(s,n)  { return s&&s.length>n?s.slice(0,n)+'…':(s||''); }
+  function esc(s)         { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>
